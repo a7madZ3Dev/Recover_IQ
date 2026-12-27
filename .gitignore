@@ -1,0 +1,5 @@
+# Local AI assistant files
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+skills-lock.json

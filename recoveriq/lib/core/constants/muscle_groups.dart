@@ -1,0 +1,17 @@
+const List<String> kMuscleGroups = [
+  'chest',
+  'front_delts',
+  'side_delts',
+  'rear_delts',
+  'biceps',
+  'triceps',
+  'forearms',
+  'upper_back',
+  'lats',
+  'lower_back',
+  'abs',
+  'glutes',
+  'quads',
+  'hamstrings',
+  'calves',
+];
