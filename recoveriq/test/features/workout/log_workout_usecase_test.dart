@@ -9,6 +9,8 @@ import 'package:recoveriq/features/workout/domain/entities/workout.dart';
 import 'package:recoveriq/features/workout/domain/repositories/workout_repository.dart';
 import 'package:recoveriq/features/workout/domain/usecases/log_workout_usecase.dart';
 
+import '../../helpers/fake_check_in_repository.dart';
+
 class _FakeWorkoutRepository implements WorkoutRepository {
   final saved = <Workout>[];
 
@@ -65,7 +67,7 @@ void main() {
     recoveryRepository = _FakeRecoveryRepository();
     useCase = LogWorkoutUseCase(
       workoutRepository,
-      RebuildRecoveryUseCase(recoveryRepository),
+      RebuildRecoveryUseCase(recoveryRepository, FakeCheckInRepository()),
     );
   });
 

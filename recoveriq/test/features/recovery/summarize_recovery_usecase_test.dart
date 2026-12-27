@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:recoveriq/core/constants/app_strings.dart';
 import 'package:recoveriq/core/constants/muscle_groups.dart';
 import 'package:recoveriq/core/recovery/models/recovery_input.dart';
 import 'package:recoveriq/core/recovery/sra_calculator.dart';
 import 'package:recoveriq/core/recovery/sra_constants.dart';
+import 'package:recoveriq/features/recovery/domain/entities/daily_check_in.dart';
 import 'package:recoveriq/features/recovery/domain/entities/muscle_state.dart';
 import 'package:recoveriq/features/recovery/domain/entities/recovery_status.dart';
 import 'package:recoveriq/features/recovery/domain/usecases/summarize_recovery_usecase.dart';
@@ -81,6 +84,46 @@ void main() {
       expect(chest.status, RecoveryStatus.moderate);
     });
 
+    test("today's soreness adds fatigue, even to untrained muscles", () {
+      final summary = useCase.execute(
+        states: [stateOf('chest', 20)],
+        now: trainedAt,
+        checkIns: [
+          DailyCheckIn(
+            day: trainedAt.startOfDay,
+            sleepQuality: 7,
+            soreness: const {'chest': 5, 'calves': 1},
+          ),
+        ],
+      );
+
+      final chest = summary.recovering.single;
+      expect(chest.muscleGroupId, 'chest');
+      expect(chest.recoveryPercent, 65);
+      expect(
+        summary.ready
+            .singleWhere((m) => m.muscleGroupId == 'calves')
+            .recoveryPercent,
+        97,
+      );
+    });
+
+    test('soreness from an earlier day no longer counts', () {
+      final summary = useCase.execute(
+        states: [stateOf('chest', 0)],
+        now: trainedAt.add(const Duration(days: 1)),
+        checkIns: [
+          DailyCheckIn(
+            day: trainedAt.startOfDay,
+            sleepQuality: 7,
+            soreness: const {'chest': 5},
+          ),
+        ],
+      );
+
+      expect(summary.overallPercent, 100);
+    });
+
     test('ignores states for unknown muscle groups', () {
       final summary = useCase.execute(
         states: [stateOf('', 80)],
@@ -89,6 +132,41 @@ void main() {
 
       expect(summary.hasTrackedMuscles, isFalse);
       expect(summary.overallPercent, 100);
+    });
+  });
+
+  group('SraCalculator.decayAcrossDays', () {
+    double decay(DateTime to, [Map<DateTime, int> sleep = const {}]) =>
+        SraCalculator.decayAcrossDays(
+          fatigue: 80,
+          from: trainedAt,
+          to: to,
+          sleepQualityByDay: sleep,
+        );
+
+    test('matches plain decay when no day has a check-in', () {
+      expect(
+        decay(trainedAt.add(const Duration(hours: 96))),
+        closeTo(20, 0.001),
+      );
+    });
+
+    test('a bad night slows only its own day', () {
+      final badDay = DateTime(2026, 7, 7);
+      final before = DateTime(2026, 7, 6, 23);
+      final after = DateTime(2026, 7, 8, 12);
+
+      expect(decay(before, {badDay: 1}), decay(before));
+      // 6 h normal, 24 h at 0.6 speed, 12 h normal = 32.4 effective hours.
+      expect(
+        decay(after, {badDay: 1}),
+        closeTo(80 * math.pow(0.5, 32.4 / 48), 0.001),
+      );
+    });
+
+    test('leaves fatigue unchanged when no time has passed', () {
+      expect(decay(trainedAt), 80);
+      expect(decay(trainedAt.subtract(const Duration(hours: 5))), 80);
     });
   });
 

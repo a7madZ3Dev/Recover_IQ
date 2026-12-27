@@ -15,6 +15,8 @@ import 'package:recoveriq/features/recovery/presentation/widgets/recovery_summar
 import 'package:recoveriq/shared/theme/app_theme.dart';
 import 'package:recoveriq/shared/widgets/empty_state.dart';
 
+import '../../helpers/fake_check_in_repository.dart';
+
 class _FakeRecoveryRepository implements RecoveryRepository {
   final controller = StreamController<List<MuscleState>>();
   int saveCount = 0;
@@ -71,6 +73,7 @@ void main() {
     ProviderScope(
       overrides: [
         recoveryRepositoryProvider.overrideWithValue(repository),
+        checkInRepositoryProvider.overrideWithValue(FakeCheckInRepository()),
         currentTimeProvider.overrideWith(() => clock),
       ],
       child: MaterialApp(

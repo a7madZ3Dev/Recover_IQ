@@ -14,6 +14,8 @@ import 'package:recoveriq/features/workout/presentation/providers/workout_provid
 import 'package:recoveriq/features/workout/presentation/widgets/workout_card.dart';
 import 'package:recoveriq/shared/widgets/empty_state.dart';
 
+import '../../helpers/fake_check_in_repository.dart';
+
 class _InMemoryWorkoutRepository implements WorkoutRepository {
   final _workouts = <String, Workout>{};
   final _controller = StreamController<List<Workout>>.broadcast();
@@ -89,6 +91,7 @@ void main() {
         overrides: [
           workoutRepositoryProvider.overrideWithValue(workoutRepository),
           recoveryRepositoryProvider.overrideWithValue(recoveryRepository),
+          checkInRepositoryProvider.overrideWithValue(FakeCheckInRepository()),
         ],
         child: const RecoverIQApp(),
       ),
@@ -146,6 +149,7 @@ void main() {
         overrides: [
           workoutRepositoryProvider.overrideWithValue(workoutRepository),
           recoveryRepositoryProvider.overrideWithValue(recoveryRepository),
+          checkInRepositoryProvider.overrideWithValue(FakeCheckInRepository()),
         ],
         child: const RecoverIQApp(),
       ),
@@ -196,6 +200,7 @@ void main() {
               .overrideWithValue(_InMemoryWorkoutRepository()),
           recoveryRepositoryProvider
               .overrideWithValue(_InMemoryRecoveryRepository()),
+          checkInRepositoryProvider.overrideWithValue(FakeCheckInRepository()),
         ],
         child: const RecoverIQApp(),
       ),

@@ -6,6 +6,7 @@ import 'package:recoveriq/core/constants/app_strings.dart';
 import 'package:recoveriq/core/router/app_router.dart';
 import 'package:recoveriq/features/recovery/domain/entities/recovery_summary.dart';
 import 'package:recoveriq/features/recovery/presentation/providers/recovery_providers.dart';
+import 'package:recoveriq/features/recovery/presentation/widgets/check_in_card.dart';
 import 'package:recoveriq/features/recovery/presentation/widgets/muscle_status_card.dart';
 import 'package:recoveriq/features/recovery/presentation/widgets/ready_muscle_chip.dart';
 import 'package:recoveriq/features/recovery/presentation/widgets/recovery_summary_card.dart';
@@ -65,6 +66,8 @@ class _RecoveryOverview extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               RecoverySummaryCard(summary: summary),
+              const SizedBox(height: AppSpacing.sm + AppSpacing.xs),
+              const CheckInCard(),
               if (summary.ready.isNotEmpty) ...[
                 const _SectionHeader(AppStrings.readyToTrain),
                 Wrap(

@@ -15,6 +15,10 @@ abstract final class SraConstants {
   /// Fatigue threshold above which a muscle is considered fully fatigued.
   static const double fatiguedThreshold = 70;
 
+  /// Sleep quality assumed for days without a check-in. Gives a neutral
+  /// modifier of 1.
+  static const int defaultSleepQuality = 7;
+
   /// Sleep modifier applied at sleepQuality = 1 (worst sleep).
   /// Lower values slow recovery.
   static const double sleepModifierMin = 0.6;

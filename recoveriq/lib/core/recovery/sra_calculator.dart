@@ -60,6 +60,37 @@ abstract final class SraCalculator {
     return (decayedFatigue + sorenessAddition).clamp(0.0, 100.0);
   }
 
+  /// Decays [fatigue] between two moments, using each calendar day's own
+  /// sleep quality for the hours that fall on that day.
+  ///
+  /// [sleepQualityByDay] is keyed by local midnight; days without an entry
+  /// use [SraConstants.defaultSleepQuality].
+  static double decayAcrossDays({
+    required double fatigue,
+    required DateTime from,
+    required DateTime to,
+    Map<DateTime, int> sleepQualityByDay = const {},
+  }) {
+    var remaining = fatigue;
+    var start = from;
+    while (start.isBefore(to)) {
+      final nextDay = DateTime(start.year, start.month, start.day + 1);
+      final end = nextDay.isBefore(to) ? nextDay : to;
+      remaining = calculateDecayedFatigue(
+        RecoveryInput(
+          currentFatigue: remaining,
+          lastUpdated: start,
+          now: end,
+          sleepQuality:
+              sleepQualityByDay[DateTime(start.year, start.month, start.day)] ??
+              SraConstants.defaultSleepQuality,
+        ),
+      );
+      start = end;
+    }
+    return remaining;
+  }
+
   /// Applies a workout — a list of [FatigueInput]s — on top of existing
   /// muscle states. Returns a map of `muscleGroupId → updated fatigueScore`.
   ///
@@ -70,13 +101,18 @@ abstract final class SraCalculator {
     required List<FatigueInput> inputs,
     required List<MuscleState> currentStates,
     required DateTime now,
+    Map<DateTime, int> sleepQualityByDay = const {},
   }) {
     final byGroup = {for (final s in currentStates) s.muscleGroupId: s};
     final result = <String, double>{};
 
     for (final input in inputs) {
       var fatigue = result[input.muscleGroupId] ??
-          _decayedFromState(byGroup[input.muscleGroupId], now);
+          _decayedFromState(
+            byGroup[input.muscleGroupId],
+            now,
+            sleepQualityByDay,
+          );
       fatigue += calculateFatigueStimulus(input);
       result[input.muscleGroupId] = fatigue.clamp(0.0, 100.0);
     }
@@ -131,14 +167,17 @@ abstract final class SraCalculator {
     return Duration(minutes: (hours * 60).ceil());
   }
 
-  static double _decayedFromState(MuscleState? state, DateTime now) {
+  static double _decayedFromState(
+    MuscleState? state,
+    DateTime now,
+    Map<DateTime, int> sleepQualityByDay,
+  ) {
     if (state == null) return 0;
-    return calculateDecayedFatigue(
-      RecoveryInput(
-        currentFatigue: state.fatigueScore,
-        lastUpdated: state.lastUpdated,
-        now: now,
-      ),
+    return decayAcrossDays(
+      fatigue: state.fatigueScore,
+      from: state.lastUpdated,
+      to: now,
+      sleepQualityByDay: sleepQualityByDay,
     );
   }
 

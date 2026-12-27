@@ -2,10 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
+import 'package:recoveriq/features/recovery/data/models/daily_check_in_model.dart';
 import 'package:recoveriq/features/recovery/data/models/muscle_state_model.dart';
+import 'package:recoveriq/features/recovery/data/repositories/check_in_repository_impl.dart';
 import 'package:recoveriq/features/recovery/data/repositories/recovery_repository_impl.dart';
+import 'package:recoveriq/features/recovery/domain/entities/daily_check_in.dart';
 import 'package:recoveriq/features/recovery/domain/entities/muscle_state.dart';
 import 'package:recoveriq/features/recovery/domain/usecases/rebuild_recovery_usecase.dart';
+import 'package:recoveriq/features/recovery/domain/usecases/save_check_in_usecase.dart';
 import 'package:recoveriq/features/workout/data/models/workout_model.dart';
 import 'package:recoveriq/features/workout/data/repositories/workout_repository_impl.dart';
 import 'package:recoveriq/features/workout/domain/entities/exercise_set.dart';
@@ -29,7 +33,7 @@ void main() {
   });
 
   Future<Isar> openDb() => Isar.open(
-        [WorkoutModelSchema, MuscleStateModelSchema],
+        [WorkoutModelSchema, MuscleStateModelSchema, DailyCheckInModelSchema],
         directory: tempDir.path,
       );
 
@@ -37,7 +41,10 @@ void main() {
     var isar = await openDb();
     final useCase = LogWorkoutUseCase(
       WorkoutRepositoryImpl(isar),
-      RebuildRecoveryUseCase(RecoveryRepositoryImpl(isar)),
+      RebuildRecoveryUseCase(
+        RecoveryRepositoryImpl(isar),
+        CheckInRepositoryImpl(isar),
+      ),
     );
 
     await useCase.execute(
@@ -78,14 +85,23 @@ void main() {
     late Isar isar;
     late LogWorkoutUseCase logWorkout;
     late DeleteWorkoutUseCase deleteWorkout;
+    late SaveCheckInUseCase saveCheckIn;
 
     setUp(() async {
       isar = await openDb();
       final workouts = WorkoutRepositoryImpl(isar);
       final recovery = RecoveryRepositoryImpl(isar);
-      final rebuildRecovery = RebuildRecoveryUseCase(recovery);
+      final rebuildRecovery = RebuildRecoveryUseCase(
+        recovery,
+        CheckInRepositoryImpl(isar),
+      );
       logWorkout = LogWorkoutUseCase(workouts, rebuildRecovery);
       deleteWorkout = DeleteWorkoutUseCase(workouts, rebuildRecovery);
+      saveCheckIn = SaveCheckInUseCase(
+        CheckInRepositoryImpl(isar),
+        workouts,
+        rebuildRecovery,
+      );
     });
 
     // Runs before the outer tearDown removes the directory.
@@ -205,6 +221,44 @@ void main() {
 
       await deleteWorkout.execute('calves');
       expect(await storedStates(), isEmpty);
+    });
+
+    test('a day keeps one check-in, and saving again replaces it', () async {
+      final first = DailyCheckIn(
+        day: DateTime(2026, 7, 2),
+        sleepQuality: 4,
+        soreness: const {'chest': 2},
+      );
+      await saveCheckIn.execute(first);
+      await saveCheckIn.execute(first.copyWith(day: DateTime(2026, 7, 3)));
+      final edited = first.copyWith(
+        sleepQuality: 9,
+        soreness: const {'quads': 5, 'abs': 1},
+      );
+      await saveCheckIn.execute(edited);
+
+      expect(await CheckInRepositoryImpl(isar).getAll(), [
+        edited,
+        first.copyWith(day: DateTime(2026, 7, 3)),
+      ]);
+    });
+
+    test('check-ins give the same result before or after a workout', () async {
+      final badNight = DailyCheckIn(day: DateTime(2026, 7, 2), sleepQuality: 1);
+      await logWorkout.execute(workout('first', DateTime(2026, 7, 1, 18)));
+      await logWorkout.execute(workout('second', DateTime(2026, 7, 3, 18)));
+      final averageSleep = await storedStates();
+
+      await saveCheckIn.execute(badNight);
+      final checkedInLast = await storedStates();
+      expect(
+        checkedInLast['chest']!.fatigueScore,
+        greaterThan(averageSleep['chest']!.fatigueScore),
+      );
+
+      await deleteWorkout.execute('second');
+      await logWorkout.execute(workout('second', DateTime(2026, 7, 3, 18)));
+      expectSameStates(await storedStates(), checkedInLast);
     });
 
     test('deleting an unknown id changes nothing', () async {

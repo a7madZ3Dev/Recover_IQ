@@ -131,6 +131,25 @@ abstract final class AppStrings {
   /// Dashboard section: muscles that still need rest.
   static const stillRecovering = 'Still recovering';
 
+  /// Daily check-in card and sheet title.
+  static const dailyCheckIn = 'Daily check-in';
+
+  /// Check-in card prompt before today's check-in.
+  static const checkInPrompt =
+      'Add your sleep and soreness for a more accurate estimate';
+
+  /// Sleep slider label.
+  static const sleepQualityLabel = 'How well did you sleep last night?';
+
+  /// Soreness section label.
+  static const sorenessLabel = 'Which muscles are sore?';
+
+  /// Soreness section hint.
+  static const sorenessHint = 'Tap a muscle, then set how sore it is';
+
+  /// Error shown in the check-in sheet after a failed save.
+  static const checkInSaveFailed = 'Could not save check-in';
+
   /// Generic error message for failed async loads.
   static const somethingWentWrong = 'Something went wrong';
 
@@ -170,6 +189,19 @@ abstract final class AppStrings {
     if (hours <= 1) return 'Ready within an hour';
     if (hours <= 48) return 'Ready in about $hours hours';
     return 'Ready in about ${(hours / Duration.hoursPerDay).round()} days';
+  }
+
+  /// '7/10' text for a rating on a fixed scale.
+  static String rating(int value, int max) => '$value/$max';
+
+  /// 'Sleep 7/10 · 2 sore muscles' check-in summary.
+  static String checkInSummary(int sleepQuality, int soreCount) {
+    final soreness = switch (soreCount) {
+      0 => 'No soreness',
+      1 => '1 sore muscle',
+      _ => '$soreCount sore muscles',
+    };
+    return 'Sleep ${rating(sleepQuality, 10)} · $soreness';
   }
 
   /// 'RPE 7' badge text.
